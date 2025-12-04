@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>BestReads</title>
+		<link rel="stylesheet" href="popup.css" />
+	</head>
+	<body>
+		<div id="app">
+			<h2 id="title">Scan books</h2>
+			<h4 id="subtitle">Don't leave the page - might take a few minutes</h4>
+			<div id="actions" style="margin-top: 8px">
+				<label style="font-size: 12px; display: block; margin-bottom: 6px">
+					Pages to scan:
+					<input id="pagesInput" type="number" min="1" value="1" style="width: 50px; padding: 4px" />
+				</label>
+				<button id="scan">Scan</button>
+				<button id="recommend">Recommend</button>
+				<button id="open" style="display: none">Open GoodReads</button>
+			</div>
+			<p id="status" style="font-size: 12px; color: #666; margin-top: 8px"></p>
+			<div
+				id="recommendationBox"
+				style="
+					margin-top: 12px;
+					padding: 8px;
+					background: #fffacd;
+					border-radius: 4px;
+					text-align: center;
+					display: none;
+				"
+			>
+				<img
+					id="recommendationCover"
+					src=""
+					alt="cover"
+					style="max-width: 80px; max-height: 120px; margin-bottom: 6px; border-radius: 2px"
+				/>
+				<p id="recommendationTitle" style="margin: 4px 0; font-size: 12px; font-weight: bold"></p>
+				<p id="recommendationAuthor" style="margin: 2px 0; font-size: 11px; color: #666"></p>
+			</div>
+			<div id="genreList" style="margin-top: 12px; max-height: 300px; overflow-y: auto"></div>
+		</div>
+		<script src="popup.js"></script>
+	</body>
+</html>

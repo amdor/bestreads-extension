@@ -1,0 +1,16 @@
+body {
+	font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+	min-width: 260px;
+	padding: 12px;
+}
+#title,
+h4 {
+	margin: 0 0 6px 0;
+}
+#author {
+	margin: 0 0 8px 0;
+	color: #444;
+}
+#actions button {
+	margin-right: 6px;
+}

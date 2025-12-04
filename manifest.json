@@ -1,0 +1,31 @@
+{
+	"manifest_version": 3,
+	"name": "BestReads — Goodreads helper",
+	"version": "0.1.0",
+	"description": "Extracts basic book metadata from Goodreads book pages and shows it in a popup.",
+	"permissions": ["scripting", "activeTab", "storage"],
+	"host_permissions": ["*://*.goodreads.com/*"],
+	"action": {
+		"default_popup": "popup.html",
+		"default_icon": {
+			"16": "icons/icon16.svg",
+			"48": "icons/icon48.svg",
+			"128": "icons/icon128.svg"
+		}
+	},
+	"background": {
+		"service_worker": "sw.js"
+	},
+	"content_scripts": [
+		{
+			"matches": ["*://*.goodreads.com/*"],
+			"js": ["content_script.js"],
+			"run_at": "document_idle"
+		}
+	],
+	"icons": {
+		"16": "icons/icon16.svg",
+		"48": "icons/icon48.svg",
+		"128": "icons/icon128.svg"
+	}
+}
