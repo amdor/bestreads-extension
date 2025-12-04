@@ -168,23 +168,71 @@ document.addEventListener("DOMContentLoaded", () => {
 			return;
 		}
 		const persistedRecommendations = await chrome.storage.local.get(["recommendations"]);
-		if (persistedRecommendations?.recommendations.length > 0) {
+		if (persistedRecommendations?.length > 0 && unhappyCounter < 4) {
 			renderRecommendation();
 			return;
 		}
 
-		const topGenres = Object.entries(scannedBooks)
-			.sort(([, a], [, b]) => b.overallRating - a.overallRating)
-			.slice(0, 5) // Get top 5 genres
-			.map(([genre]) => genre);
+		const allGenresSorted = Object.entries(scannedBooks).sort(([, a], [, b]) => b.overallRating - a.overallRating);
+		const topGenres = allGenresSorted.slice(0, 5).map(([genre]) => genre);
 
 		setStatus(`Searching for recommendations...`);
+
+		// Build message for content script. If unhappyCounter is high (>=4), use
+		// loosened genre filters (pairs from top 5) and include year ranges computed
+		// from scanned book years. Otherwise use top 3 genres.
+		let message;
+		if (unhappyCounter >= 4) {
+			unhappyCounter = 0;
+			// Helper: compute average year for a genre (ignore nulls)
+			const avgYearFor = genre => {
+				const books = scannedBooks[genre]?.books || [];
+				const years = books.map(b => b.year).filter(y => Number.isFinite(y));
+				if (!years.length) return null;
+				return Math.round(years.reduce((s, v) => s + v, 0) / years.length);
+			};
+
+			// Build all unique pairs from top 5
+			const pairs = [];
+			for (let i = 0; i < topGenres.length; i++) {
+				for (let j = i + 1; j < topGenres.length; j++) {
+					pairs.push([topGenres[i], topGenres[j]]);
+				}
+			}
+
+			// Shuffle helper and take up to 5 random pairs
+			const shuffle = arr => arr.sort(() => Math.random() - 0.5);
+			const chosen = shuffle(pairs).slice(0, 5);
+
+			const combos = chosen.map(pair => {
+				const y1 = avgYearFor(pair[0]);
+				const y2 = avgYearFor(pair[1]);
+				// If at least one genre has an average year, combine them
+				let avg = null;
+				if (y1 && y2) avg = Math.round((y1 + y2) / 2);
+				else if (y1) avg = y1;
+				else if (y2) avg = y2;
+
+				const combo = { genres: pair };
+				if (avg) {
+					combo.yearFrom = avg - 10;
+					combo.yearTo = avg + 10;
+				}
+				return combo;
+			});
+
+			message = { type: "getRecommendations", combos };
+		} else {
+			// strict: use top 3 genres
+			const strictGenres = topGenres.slice(0, 3);
+			message = { type: "getRecommendations", combos: { genres: strictGenres } };
+		}
 
 		chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
 			const tab = tabs && tabs[0];
 			if (!tab) return;
 
-			chrome.tabs.sendMessage(tab.id, { type: "getRecommendations", genres: topGenres }, response => {
+			chrome.tabs.sendMessage(tab.id, message, response => {
 				if (chrome.runtime.lastError) {
 					setStatus("Error: Content script not ready");
 					console.error(chrome.runtime.lastError);

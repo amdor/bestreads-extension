@@ -116,44 +116,59 @@
 	}
 
 	// Search Open Library for book recommendations
-	async function getRecommendations(genres) {
+	// Accepts an options object: { combos: { genres: [string], yearFrom?: number, yearTo?: number } }
+	async function getRecommendations(options) {
 		const recommendations = [];
-		const searchQuery = genres.slice(0, 3).join(" OR ");
-
 		try {
-			sendStatus(`Searching Open Library for: ${searchQuery}`);
+			console.log(`Searching Open Library (loose) using ${options.combos.length} combos...`);
 
-			// Search Open Library API
-			const response = await fetch(
-				`https://openlibrary.org/search.json?q=subject:(${encodeURIComponent(
-					'"' + genres[0] + '"' + '"' + genres[1] + '"' + '"' + genres[2] + '"'
-				)})&limit=100`
-			);
-			const data = await response.json();
+			const seen = new Set();
+			for (const combo of options.combos) {
+				const [g1, g2, g3] = combo.genres || [];
+				if (!g1 || !g2) continue;
 
-			if (data.docs && data.docs.length > 0) {
-				// Filter and map results (limit to 10-20)
+				console.log(
+					`Searching for ${g1} + ${g2} ${
+						combo.yearFrom ? `around ${Math.round((combo.yearFrom + combo.yearTo) / 2)}` : ""
+					}`
+				);
+
+				const subject = `"` + g1 + `"OR"` + g2 + `"` + (g3 ? `OR"` + g3 + `"` : "");
+				const url = `https://openlibrary.org/search.json?q=subject:(${subject})&limit=100`;
+				const encodedURI = encodeURI(url);
+				const resp = await fetch(encodedURI);
+				const data = await resp.json();
+				if (!data.docs || !data.docs.length) continue;
+
 				const filtered = data.docs
 					.filter(doc => doc.cover_i && doc.title && doc.author_name)
-					.slice(0, 20)
 					.map(doc => ({
+						key: doc.key,
 						title: doc.title,
 						author: doc.author_name ? doc.author_name[0] : "Unknown",
-						year: doc.first_publish_year || "N/A",
+						year: doc.first_publish_year ?? "N/A",
 						coverUrl: `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`,
 						olUrl: `https://openlibrary.org${doc.key}`,
 						genres: doc.subject ? doc.subject.slice(0, 5) : [],
 					}));
 
-				recommendations.push(...filtered);
-				sendStatus(`Found ${filtered.length} recommendations`);
+				for (const r of filtered) {
+					if (!seen.has(r.key)) {
+						recommendations.push(r);
+						seen.add(r.key);
+						if (recommendations.length >= 20) break;
+					}
+				}
+				if (recommendations.length >= 20) break;
 			}
+
+			sendStatus(`Found ${recommendations.length} recommendations)`);
 		} catch (err) {
 			console.error("Error fetching recommendations:", err);
 			sendStatus("Error fetching recommendations");
 		}
 
-		return recommendations;
+		return recommendations.slice(0, 20);
 	}
 
 	// Respond to popup requests
@@ -165,8 +180,8 @@
 			});
 			return true; // Keep channel open for async response
 		} else if (msg && msg.type === "getRecommendations") {
-			const genres = msg.genres || [];
-			getRecommendations(genres).then(recommendations => {
+			// pass the whole message as options to getRecommendations
+			getRecommendations(msg).then(recommendations => {
 				sendResponse({ recommendations });
 			});
 			return true; // Keep channel open for async response
